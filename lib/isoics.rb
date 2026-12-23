@@ -1,5 +1,5 @@
 require "isoics/version"
-require "json"
+require "isoics/data"
 require "isoics/ics"
 
 module Isoics
@@ -22,6 +22,24 @@ module Isoics
 
       ICS.new(fieldcode: fieldcode, groupcode: groupcode,
               subgroupcode: subgroupcode)
+    end
+
+    # Publish the ICS data table for non-main Ractors. The table is loaded
+    # and deeply frozen at require time (Ractor.make_shareable), so
+    # publishing only asserts that the snapshot is shareable. Idempotent;
+    # call in the main Ractor after load, before workers spawn.
+    # @return [Boolean]
+    def publish_ractor_state!
+      unless Ractor.current == Ractor.main
+        raise Ractor::IsolationError,
+              "Isoics.publish_ractor_state! must run in the main Ractor"
+      end
+
+      unless Ractor.shareable?(Data::TABLE)
+        raise Ractor::IsolationError, "Isoics::Data::TABLE is not shareable"
+      end
+
+      true
     end
   end
 end
