@@ -27,10 +27,8 @@ module Isoics
     def initialize(fieldcode:, groupcode: nil, subgroupcode: nil)
       sbgcode = groupcode && subgroupcode
       code = [fieldcode.to_s, groupcode, sbgcode].compact.join "."
-      file_name = "#{__dir__}/../../ics/#{code.gsub('.', '_')}.json"
-      if File.exist? file_name
-        ics_data = JSON.parse File.read(file_name), symbolize_names: true
-
+      ics_data = Data::TABLE[code]
+      if ics_data
         @code, @fieldcode, @groupcode, @subgroupcode, @description,
             @description_full = ics_data.values_at(
           :code, :fieldcode, :groupcode, :subgroupcode, :description, :descriptionFull
