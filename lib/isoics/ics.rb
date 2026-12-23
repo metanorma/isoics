@@ -16,6 +16,19 @@ module Isoics
   end
 
   class ICS
+    # All ICS records, loaded from the bundled JSON data at load time and
+    # deep-frozen shareable (Ractor.make_shareable), so that non-main
+    # Ractors read the same read-only table instead of re-reading data files
+    # or sharing unfrozen constants (isoics#38).
+    TABLE = begin
+      records = Dir.glob(File.expand_path("../../ics/*.json", __dir__)).sort
+        .each_with_object({}) do |file, acc|
+          data = JSON.parse(File.read(file), symbolize_names: true)
+          acc[data[:code]] = data
+        end
+      defined?(Ractor) ? Ractor.make_shareable(records) : records.freeze
+    end
+
     # @return [String]
     attr_reader(:code, :fieldcode, :groupcode, :subgroupcode, :description,
                 :description_full)
@@ -27,10 +40,8 @@ module Isoics
     def initialize(fieldcode:, groupcode: nil, subgroupcode: nil)
       sbgcode = groupcode && subgroupcode
       code = [fieldcode.to_s, groupcode, sbgcode].compact.join "."
-      file_name = "#{__dir__}/../../ics/#{code.gsub('.', '_')}.json"
-      if File.exist? file_name
-        ics_data = JSON.parse File.read(file_name), symbolize_names: true
-
+      ics_data = TABLE[code]
+      if ics_data
         @code, @fieldcode, @groupcode, @subgroupcode, @description,
             @description_full = ics_data.values_at(
           :code, :fieldcode, :groupcode, :subgroupcode, :description, :descriptionFull

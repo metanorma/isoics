@@ -23,5 +23,27 @@ module Isoics
       ICS.new(fieldcode: fieldcode, groupcode: groupcode,
               subgroupcode: subgroupcode)
     end
+
+    # Ractor contract (isoics#38): the ICS data table is loaded at load
+    # time and deep-frozen shareable (see Isoics::ICS::TABLE), so non-main
+    # Ractors read it without any per-process setup. Call once in the main
+    # Ractor after load, before worker Ractors spawn, to assert the
+    # contract. Idempotent.
+    def publish_ractor_state!
+      return true unless defined?(Ractor)
+
+      unless Ractor.current == Ractor.main
+        raise Ractor::IsolationError,
+              "Isoics.publish_ractor_state! must run in the main Ractor"
+      end
+
+      Ractor.make_shareable(ICS::TABLE)
+      unless Ractor.shareable?(ICS::TABLE)
+        raise Ractor::IsolationError,
+              "Isoics::ICS::TABLE is not Ractor-shareable"
+      end
+
+      true
+    end
   end
 end
